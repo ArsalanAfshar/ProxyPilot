@@ -3,6 +3,15 @@
 # Keeps the original template's env vars (SECRET, WORKERS, TAG) working,
 # while making the sponsor TAG persistent and hot-reloadable from the
 # dashboard, without needing a redeploy or manual Railway variable edits.
+#
+# Contract with dashboard.py (do not change paths without updating both):
+#   /data/secret               proxy secret (lowercase hex), persisted
+#   /data/tag                  sponsor tag, persisted (may be absent)
+#   /data/.restart_proxy       flag file: dashboard touches it to request
+#                               a proxy-only restart (dashboard stays up)
+#   /data/.proxy_started_at    unix timestamp of the last (re)start,
+#                               used by the dashboard as "last restart time"
+#   /data/.last_config_refresh unix timestamp of last Telegram config pull
 set -eu
 
 DATA_DIR="/data"
@@ -12,8 +21,14 @@ LAST_REFRESH_FILE="$DATA_DIR/.last_config_refresh"
 STATS_PORT=2398
 PROXY_PORT=443
 
-mkdir -p "$DATA_DIR"
+mkdir -p "$DATA_DIR" 2>/dev/null || true
 log() { echo "[entrypoint] $*"; }
+
+if [ ! -w "$DATA_DIR" ]; then
+  log "WARNING: $DATA_DIR is not writable. Attach a Railway Volume mounted"
+  log "at /data for persistent secret/tag/settings storage. Continuing with"
+  log "in-container ephemeral storage (data resets on redeploy)."
+fi
 
 # ---------- Proxy secret (persisted in the volume, same as the original template) ----------
 if [ -n "${SECRET:-}" ]; then

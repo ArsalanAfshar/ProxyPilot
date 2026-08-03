@@ -11,6 +11,12 @@
 #   - python3 (stdlib only) running the admin dashboard on
 #     Railway's HTTP $PORT
 #   - a shell entrypoint that supervises both processes
+#
+# NOTE: no VOLUME instruction here on purpose — Railway rejects
+# Dockerfile VOLUME directives. Persistent storage is handled by
+# mounting a Railway Volume at /data from the Railway dashboard
+# (see README.md). The app also works without a volume attached,
+# it just won't persist data across redeploys in that case.
 #############################################
 
 FROM debian:bookworm-slim AS builder
@@ -37,6 +43,7 @@ RUN chmod +x /entrypoint.sh
 ENV WORKERS=4
 # MTProto proxy TCP port (expose via Railway TCP Proxy -> internal port 443)
 EXPOSE 443
-VOLUME /data
+# Admin dashboard HTTP port (Railway sets $PORT automatically)
+EXPOSE 8080
 
 ENTRYPOINT ["/entrypoint.sh"]
